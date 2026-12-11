@@ -69,6 +69,7 @@ canvas{display:block;width:100%;height:100%}
 #cs .row{background:#ffffff14}
 .row button.eq{background:#35b06a}.row button.un{background:#6b7380}
 #ctab{margin-bottom:4px}
+.hs{border:2px solid #a259ff;border-radius:12px;padding:6px 10px;margin:12px 0;background:#a259ff1f}.hs h3{margin:4px 0 6px;font-size:16px;color:#d9bcff}
 </style>
 </head>
 <body>
@@ -394,18 +395,58 @@ const TRC=[null,[0xfff6a0,0xffffff],[0xff5a8a,0xff9ab8],[0xff8a1a,0xff3a1a,0xffd
 function trailTick(o,k,x,y,z,sp,dt,t){if(!k||sp<1.2)return;o.td=(o.td||0)+sp*dt;if(o.td<.5)return;o.td=0;
   const col=k==4?trCol.setHSL((t*.35)%1,1,.6).getHex():TRC[k][Math.floor(Math.random()*TRC[k].length)];
   puff(x,y+.15,z,col,k==3?2:1,.35,k==3?.5:.8,k==3?2.2:k==1?1.2:.8)}
+// 드래곤 (사용하면 타고 날아다녀요)
+let DR=null;
+function makeDragon(){
+  const g=new THREE.Group(),tilt=new THREE.Group();g.add(tilt);
+  const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5},o)),SP=(r,w=16,h=12)=>new THREE.SphereGeometry(r,w,h);
+  const gr=M(0x2fbf6a),dk=M(0x1e8f4e),bl=M(0xffe7a3,{roughness:.6}),rd=M(0xe23b3b),yl=M(0xffd23f,{metalness:.4,roughness:.35});
+  const add=(geo,m,x,y,z,p=tilt,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;p.add(o);return o};
+  add(SP(.6,20,14),gr,0,.15,0,tilt,.95,.75,1.7);
+  add(SP(.5,16,12),bl,0,-.05,.1,tilt,.8,.6,1.5);
+  add(SP(.3),gr,0,.35,1.0);add(SP(.26),gr,0,.55,1.35);
+  add(SP(.34),gr,0,.7,1.7,tilt,1,.9,1.15);
+  add(SP(.2),bl,0,.6,2.05,tilt,1,.7,1.2);
+  for(const s of[-1,1]){
+    add(SP(.075,10,8),M(0xffffff,{roughness:.2}),s*.18,.82,1.93);add(SP(.04,8,6),M(0x111118),s*.18,.82,1.99);
+    const h=add(new THREE.ConeGeometry(.07,.32,8),yl,s*.15,1.0,1.55);h.rotation.x=-.6;
+    add(SP(.03,6,5),M(0x111118),s*.07,.66,2.24);
+    add(CylinderLeg(),dk,s*.4,-.1,.7);add(CylinderLeg(),dk,s*.4,-.1,-.6);
+  }
+  function CylinderLeg(){return new THREE.CylinderGeometry(.1,.08,.35,8)}
+  for(const z of[-.5,-.8])add(new THREE.ConeGeometry(.09,.22,6),rd,0,.15+.45*Math.sqrt(1-(z/1.02)**2)+.08,z);
+  const tail=[];
+  for(let i=0;i<6;i++)tail.push(add(SP(.3-i*.04),i%2?gr:dk,0,.1+i*.04,-1.1-i*.42));
+  add(new THREE.ConeGeometry(.14,.4,6),rd,0,.3,-3.85).rotation.x=-Math.PI/2;
+  const wm=M(0x7a2fd0,{side:THREE.DoubleSide,roughness:.7,emissive:0x220a44}),sh=new THREE.Shape();
+  sh.moveTo(0,0);[[2.2,-.5],[3.1,-.05],[2.5,.5],[1.8,.3],[1.2,.9],[.5,.6]].forEach(p=>sh.lineTo(p[0],p[1]));
+  const wg=new THREE.ShapeGeometry(sh);wg.rotateX(-Math.PI/2);
+  const bone=new THREE.CylinderGeometry(.045,.03,3.1,6);bone.rotateZ(Math.PI/2);
+  const w=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.45,.6,.15);tilt.add(p);
+    const q=new THREE.Group();q.scale.x=s;p.add(q);add(wg,wm,0,0,0,q);add(bone,dk,1.55,0,.05,q);return p});
+  return{g,tilt,w,tail};
+}
+function dragonTick(t){
+  if(!S.dragon||S.mode!="run"){if(DR)DR.g.visible=false;return}
+  if(!DR){DR=makeDragon();scene.add(DR.g)}
+  DR.g.visible=true;DR.g.position.set(P.x,P.y,P.z);DR.g.rotation.y=P.face;
+  DR.tilt.rotation.x=Math.max(-.4,Math.min(.4,-P.vy*.03));
+  const f=Math.sin(t*(P.vy>2?16:10));
+  DR.w.forEach((p,i)=>p.rotation.z=(i?1:-1)*(.2+f*.6));
+  DR.tail.forEach((m,i)=>m.position.x=Math.sin(t*5-i*.8)*.14);
+}
 const hum=new THREE.Group();scene.add(hum);
 const meO={g:hum};let legL,legR,armL,armR;
 function applyMyLook(){setModel(meO,S.look,S.X[0]);legL=meO.l;legR=meO.r;armL=meO.al;armR=meO.ar}
 
 const P={x:9,y:0,z:0,vy:0,face:0,ground:true,step:0,best:0};
 const W={wi:-12,stun:0,delay:3,vs:1,ds:0,dsT:6};
-const S={wallet:100,inv:{},jumpV:12.5,speedT:0,invisT:0,jetT:0,banana:null,mode:"shop"};
-try{const d=JSON.parse(localStorage.getItem("wt")||"{}");if(d.w!=null)S.wallet=d.w;if(d.j)S.jumpV=d.j}catch(e){}
+const S={wallet:100,inv:{},jumpV:12.5,speedT:0,invisT:0,jetT:0,banana:null,mode:"shop",dragon:false,hid:false};
+try{const d=JSON.parse(localStorage.getItem("wt")||"{}");if(d.w!=null)S.wallet=d.w;if(d.j)S.jumpV=d.j;if(d.h)S.hid=true}catch(e){}
 // 점프 부츠: 살 때마다 한 단계씩 (최대 JMAX단계), 값은 단계마다 올라감
 const JB=12.5,JS=1,JMAX=8;S.jumpV=Math.min(JB+JMAX*JS,Math.max(JB,+S.jumpV||JB));
 const bootLv=()=>Math.round((S.jumpV-JB)/JS),bootPr=l=>20500+l*12000;
-const save=()=>{try{localStorage.setItem("wt",JSON.stringify({w:S.wallet,j:S.jumpV}))}catch(e){}};
+const save=()=>{try{localStorage.setItem("wt",JSON.stringify({w:S.wallet,j:S.jumpV,h:S.hid?1:0}))}catch(e){}};
 S.nick="플레이어"+Math.floor(Math.random()*900+100);S.col=Math.floor(Math.random()*6);
 try{S.nick=localStorage.getItem("wtn")||S.nick}catch(e){}
 S.look=[Math.floor(Math.random()*4),Math.floor(Math.random()*5),Math.floor(Math.random()*4),Math.floor(Math.random()*CLOTH.length),Math.floor(Math.random()*PANTS.length),0];
@@ -430,7 +471,9 @@ const ITEMS=[
 ["boots","🥾","점프 부츠",20500,"살수록 점프가 더 높아져요 (영구)"],
 ["grapple","🪝","등반 갈고리",40000,"계단 100칸 위로 올라가요"],
 ["invis","📜","투명화 주문서",50000,"10초간 지렁이가 거의 못 쫓아와요"],
-["jet","🚀","제트팩",99999,"5초 동안 날아올라요"]];
+["jet","🚀","제트팩",99999,"5초 동안 날아올라요"],
+["dragon","🐉","드래곤",300000,"사용하면 드래곤을 타고 꼭대기를 클리어할 때까지 하늘을 날아다녀요 (지렁이가 못 잡아요)"]];
+const HIDP=3000000;
 // 랜덤 아이템: 비쌀수록 잘 안 나옴 (합계 100)
 const ROLL=[["slap",30],["speed",24],["banana",18],["totem",10],["freeze",8],["grapple",4],["invis",4],["jet",2]];
 function rollItem(){let r=Math.random()*100;for(const[id,w]of ROLL)if((r-=w)<0)return id;return "slap"}
@@ -461,12 +504,14 @@ function drawCos(){
 }
 function drawShop(){
   $("wal").textContent="지갑 $"+S.wallet.toLocaleString();
+  if(!S.hid&&S.wallet>=HIDP){S.hid=true;save();$("st").textContent="🔓 숨겨진 상점이 열렸어요! 맨 아래를 확인해요"}
   $("list").innerHTML="<h3>🧪 아이템</h3>";drawCos();
   {const r=document.createElement("div");r.className="row";r.innerHTML=`<span style="font-size:28px">🎁</span><span class="n">랜덤 상자<br><small>아이템 하나가 랜덤으로! 제트팩이 나올 수도?</small></span>`;
     const b=document.createElement("button");b.textContent="$"+BOXP.toLocaleString();b.disabled=S.wallet<BOXP;
     b.onclick=()=>{if(S.wallet<BOXP)return;auInit();S.wallet-=BOXP;save();const it=giveItem(rollItem());SFX.chest();drawShop();$("st").textContent="🎁 "+it[1]+" "+it[2]+" 당첨!"};
     r.appendChild(b);$("list").appendChild(r)}
   for(let [id,ic,nm,pr,ds] of ITEMS){
+    if(id=="dragon")continue;
     const r=document.createElement("div");r.className="row";
     r.innerHTML=`<span style="font-size:28px">${ic}</span><span class="n">${nm}<br><small>${ds}</small></span>`;
     if(id=="boots"){const l=bootLv(),mx=l>=JMAX,h=Math.round(((S.jumpV/JB)**2-1)*100);pr=bootPr(l);
@@ -479,6 +524,16 @@ function drawShop(){
     b.onclick=()=>{if(S.wallet<pr)return;S.wallet-=pr;S.inv[id]=(S.inv[id]||0)+1;save();drawShop()};
     r.appendChild(b);$("list").appendChild(r);
   }
+  // 숨겨진 상점: 지갑에 $3,000,000을 모으면 열려요
+  {const h=document.createElement("div");h.className="hs";
+    if(!S.hid){h.innerHTML=`<h3>❓ 숨겨진 상점</h3><div class="row"><span style="font-size:28px">🔒</span><span class="n">잠겨 있어요<br><small>지갑에 $${HIDP.toLocaleString()}을 모으면 열려요 (지금 $${S.wallet.toLocaleString()})</small></span></div>`}
+    else{h.innerHTML=`<h3>🔮 숨겨진 상점</h3>`;
+      const [id,ic,nm,pr,ds]=ITEMS.find(x=>x[0]=="dragon");
+      const r=document.createElement("div");r.className="row";r.innerHTML=`<span style="font-size:28px">${ic}</span><span class="n">${nm}<br><small>${ds}</small></span>`;
+      const b=document.createElement("button");b.textContent="$"+pr.toLocaleString();b.disabled=S.wallet<pr;
+      b.onclick=()=>{if(S.wallet<pr)return;auInit();S.wallet-=pr;S.inv.dragon=(S.inv.dragon||0)+1;save();SFX.chest();drawShop();$("st").textContent="🐉 드래곤 구입! 출발한 뒤 '사용' 버튼으로 타요"};
+      r.appendChild(b);h.appendChild(r)}
+    $("list").appendChild(h)}
 }
 // 아이템 칸: 누르면 선택, 선택된 칸을 한 번 더 누르면 사용 / 키보드는 Q·E로 바꾸고 F로 사용
 const usable=()=>ITEMS.filter(x=>S.inv[x[0]]&&x[0]!="totem").map(x=>x[0]);
@@ -515,11 +570,12 @@ function useItem(id){
   else if(id=="grapple"){const s=safeStep(Math.min(N,P.step+100)),p=pos(s);P.x=p.x;P.z=p.z;P.y=p.y+.6;P.vy=0;P.step=s;P.best=Math.max(P.best,s)}
   else if(id=="invis"){S.invisT=10;toast("투명화!")}
   else if(id=="jet"){S.jetT=5;toast("제트팩 🚀")}
-  if(ok){S.inv[id]--;if(!S.inv[id])delete S.inv[id];({slap:SFX.slap,freeze:SFX.freeze,grapple:SFX.whoosh,jet:SFX.whoosh}[id]||SFX.item)()}
+  else if(id=="dragon"){if(S.dragon){ok=false;toast("이미 드래곤을 타고 있어요")}else{S.dragon=true;P.vy=8;P.ground=false;toast("🐉 드래곤 탑승! 점프 버튼을 꾹 누르면 올라가요")}}
+  if(ok){S.inv[id]--;if(!S.inv[id])delete S.inv[id];({slap:SFX.slap,freeze:SFX.freeze,grapple:SFX.whoosh,jet:SFX.whoosh,dragon:SFX.stage}[id]||SFX.item)()}
   drawInv();
 }
 function toShop(msg){
-  S.mode="shop";$("st").textContent=msg;save();drawShop();$("shop").style.display="block";
+  S.mode="shop";S.dragon=false;$("st").textContent=msg;save();drawShop();$("shop").style.display="block";
 }
 // 지렁이에게 하는 행동: 방장이면 바로, 아니면 방장에게 보냄
 function doAct(k,i){if(isHost)applyAct(k,i);else{acts.push([++actN,k,i|0]);if(acts.length>6)acts.shift()}}
@@ -532,12 +588,12 @@ function applyAct(k,i){
 $("x").onclick=()=>$("go").click();
 $("use").addEventListener("pointerdown",e=>{e.stopPropagation();if(S.sel)useItem(S.sel)});
 $("go").onclick=()=>{auInit();S.secSeen=new Set();S.hitT=0;P.kx=P.kz=0;for(const v of VANS){v.van.st=0;v.off=false;v.m.visible=true;v.m.position.x=v.x}
-  S.mode="run";$("shop").style.display="none";
+  S.mode="run";S.dragon=false;$("shop").style.display="none";
   S.zone=0;chests.forEach(c=>{c.open=false;c.gem.visible=true});LUCKY.forEach(q=>{q.got=false;q.m.visible=true;q.m.scale.setScalar(1)});yaw=Math.PI;pitch=.45;manT=0;P.face=0;P.safe=false;P.x=6;P.y=0;P.z=-2;P.vy=0;P.step=0;P.best=0;S.grace=3;S.safeT=0;S.speedT=S.invisT=S.jetT=0;drawInv();
 };
 
 // 입력
-let manT=0,dist=9,yaw=-1.6,pitch=.5,ix=0,iz=0,jumpQ=false;const keys={};
+let manT=0,dist=9,yaw=-1.6,pitch=.5,ix=0,iz=0,jumpQ=false,jumpHeld=false,jumpId=-1;const keys={};
 addEventListener("keydown",e=>{keys[e.code]=1;if(e.code=="Space")jumpQ=true});
 addEventListener("keyup",e=>keys[e.code]=0);
 const st=$("stick"),kn=$("knob");let sid=null,cid=null,lx=0,ly=0;
@@ -547,7 +603,8 @@ const end=e=>{if(e.pointerId==sid){sid=null;ix=iz=0;kn.style.left=kn.style.top="
 st.addEventListener("pointerup",end);st.addEventListener("pointercancel",end);
 function mv(e){const b=st.getBoundingClientRect();let dx=e.clientX-b.left-60,dy=e.clientY-b.top-60;const l=Math.hypot(dx,dy),m=50;if(l>m){dx*=m/l;dy*=m/l}
   kn.style.left=40+dx+"px";kn.style.top=40+dy+"px";ix=dx/m;iz=-dy/m}
-$("jump").addEventListener("pointerdown",e=>{e.stopPropagation();jumpQ=true});
+$("jump").addEventListener("pointerdown",e=>{e.stopPropagation();jumpQ=true;jumpHeld=true;jumpId=e.pointerId});
+const jumpEnd=e=>{if(e.pointerId==jumpId){jumpHeld=false;jumpId=-1}};addEventListener("pointerup",jumpEnd);addEventListener("pointercancel",jumpEnd);
 renderer.domElement.addEventListener("pointerdown",e=>{if(cid===null){cid=e.pointerId;lx=e.clientX;ly=e.clientY}});
 addEventListener("pointermove",e=>{if(e.pointerId==cid){manT=2.5;yaw-=(e.clientX-lx)*.006;pitch=Math.max(.1,Math.min(1.2,pitch+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY}});
 addEventListener("pointerup",e=>{if(e.pointerId==cid)cid=null});
@@ -738,7 +795,7 @@ function loop(now){
     let kx=ix,kz=iz;
     if(keys.KeyW||keys.ArrowUp)kz+=1;if(keys.KeyS||keys.ArrowDown)kz-=1;
     if(keys.KeyD||keys.ArrowRight)kx+=1;if(keys.KeyA||keys.ArrowLeft)kx-=1;
-    const l=Math.hypot(kx,kz),sp=(S.speedT>0?8:5.2);
+    const l=Math.hypot(kx,kz),sp=(S.dragon?16:S.speedT>0?8:5.2);
     if(l>.05){
       const n=Math.min(l,1)/l;kx*=n;kz*=n;
       const mx=-Math.sin(yaw)*kz+Math.cos(yaw)*kx,mz=-Math.cos(yaw)*kz-Math.sin(yaw)*kx;
@@ -749,7 +806,8 @@ function loop(now){
     if(jumpQ&&P.ground){P.vy=S.jumpV;P.ground=false;SFX.jump();puff(P.x,P.y+.1,P.z,0xf4eee0,5,1.6,.4,.5)}jumpQ=false;
     S.speedT-=dt;S.invisT-=dt;
     if(S.jetT>0){S.jetT-=dt;P.vy=Math.max(P.vy,9)}
-    P.vy-=32*dt;P.y+=P.vy*dt;P.ground=false;P.on=null;
+    if(S.dragon){const up=keys.Space||jumpHeld,dn=keys.ShiftLeft||keys.ShiftRight;P.vy+=((up?11:dn?-11:-2)-P.vy)*Math.min(1,dt*6)}else P.vy-=32*dt;
+    P.y+=P.vy*dt;P.ground=false;P.on=null;
     if(P.vy<=0){
       let by=-1e9,bi=-1,bs=null;
       if(Math.hypot(P.x,P.z)<16)by=0,bi=0;
@@ -759,6 +817,7 @@ function loop(now){
         if(bi>P.best){S.wallet+=(bi-P.best)*20;P.best=bi}}
     }
     if(!wasG&&P.ground&&vy0<-9){puff(P.x,P.y+.1,P.z,0xf4eee0,10,3.2,.55,.6);SFX.land()}
+    if(S.dragon&&!P.ground)P.step=Math.max(0,Math.min(N,Math.round(P.y/SH)));
     if(S.jetT>0)puff(P.x-Math.sin(P.face)*.25,P.y+.7,P.z-Math.cos(P.face)*.25,Math.random()<.5?0xffb03a:0xff5a2a,2,.5,.35,-5);
     // 오비: 사라지는 계단, 점프대, 회전 막대
     if(P.ground&&P.on){const o=P.on;
@@ -769,7 +828,7 @@ function loop(now){
       if(Math.abs(al)<2.35&&Math.abs(pe)<.42&&P.y<b.y+.7&&P.y>b.y-.4){const sg=-Math.sign(b.w*al)||1,px=Math.sin(a)*sg,pz=Math.cos(a)*sg,nx=b.dz,nz=-b.dx,side=Math.sign(px*nx+pz*nz)||1;P.kx=nx*side*9;P.kz=nz*side*9;P.vy=7;P.ground=false;S.hitT=.6;SFX.bonk();puff(P.x,P.y+.8,P.z,0xffffff,6,2,.35,1);break}}
     {const k=Math.floor(P.step/21);if(secT(k)&&!S.secSeen.has(k)&&P.step%21>=2){S.secSeen.add(k);toast(OBN[secT(k)])}}
     if(P.y<pos(P.step).y-14){const rs=safeStep(P.step),p=pos(rs);P.step=rs;P.x=p.x;P.z=p.z;P.y=p.y+.6;P.vy=0;P.kx=P.kz=0;P.safe=false}
-    S.grace-=dt;S.safeT-=dt;
+    S.grace-=dt;S.safeT-=dt;if(S.dragon)S.safeT=1;
     const w=wpos();
     if(S.grace<=0&&S.safeT<=0&&Math.hypot(w.x-P.x,w.y+.7*W.vs-(P.y+.4),w.z-P.z)<1.6*Math.sqrt(W.vs)&&W.stun<=0&&W.delay<=0&&!inSafe()){
       if(S.inv.totem){S.inv.totem--;if(!S.inv.totem)delete S.inv.totem;doAct("totem");S.safeT=1.5;toast("토템이 살려줬어요! 🗿");SFX.safe();drawInv()}
@@ -780,15 +839,18 @@ function loop(now){
       const got=[];for(let q=0;q<(c.tr==3?2:1);q++){const it=giveItem(rollItem());got.push(it[1])}toast("📦 "+CHT[c.tr].n+" 상자! +$"+m.toLocaleString()+" · "+got.join(" "))}
     for(const q of LUCKY)if(!q.got&&Math.abs(P.y+1-q.y)<1.4&&Math.hypot(P.x-q.x,P.z-q.z)<1.1){q.got=true;q.t=0;puff(q.x,q.y,q.z,0xffc933,12,2.2,.6,2.5);SFX.item();
       if(Math.random()<.2){const m=500+Math.floor(Math.random()*4)*500;S.wallet+=m;toast("❓ 랜덤 블록! +$"+m.toLocaleString())}else{const it=giveItem(rollItem());toast("❓ 랜덤 아이템: "+it[1]+" "+it[2]+"!")}}
+    if(!S.hid&&S.wallet>=HIDP){S.hid=true;save();toast("🔓 숨겨진 상점이 열렸어요! 상점에서 확인해요")}
     $("hud").textContent="높이 +"+Math.round(P.y*2)/2+" · 지갑 $"+S.wallet.toLocaleString()+(inSafe()?" · 🛡️ 세이프존":"")+(peersNow.length>1?" · 👥"+peersNow.length:"");
     {const w2=wpos(),dw=Math.hypot(w2.x-P.x,w2.y-P.y,w2.z-P.z),live=W.delay<=0&&W.stun<=0&&!inSafe()&&S.grace<=0;
       const tgt=live?Math.max(0,Math.min(1,1-(dw-2)/14)):0;danger+=(tgt-danger)*Math.min(1,dt*4);
       beatT-=dt;if(danger>.08&&beatT<=0){SFX.beat(.4+danger*.6);beatT=1.05-danger*.68}}
-    if(P.best>=N&&P.ground){S.wallet+=100000;SFX.win();toShop("🏆 꼭대기 클리어! +$100,000")}
+    if(S.dragon&&P.y>=gp.y-.5&&Math.hypot(P.x-gp.x,P.z-gp.z)<5){P.best=N;S.wallet+=100000;SFX.win();toShop("🏆 드래곤과 함께 꼭대기 클리어! +$100,000")}
+    else if(P.best>=N&&P.ground){S.wallet+=100000;SFX.win();toShop("🏆 꼭대기 클리어! +$100,000")}
   }
-  hum.position.set(P.x,P.y,P.z);hum.rotation.y=P.face;
+  hum.position.set(P.x,P.y+(S.dragon&&S.mode=="run"?.5:0),P.z);hum.rotation.y=P.face;dragonTick(now/1000);
   const spd=Math.hypot(P.x-hx,P.z-hz)/Math.max(dt,.001);hx=P.x;hz=P.z;
-  if(!P.ground){armL.rotation.x=armR.rotation.x=-2.4;legL.rotation.x=.5;legR.rotation.x=-.3}
+  if(S.dragon&&S.mode=="run"){armL.rotation.x=armR.rotation.x=-1.2;legL.rotation.x=legR.rotation.x=-1.2}
+  else if(!P.ground){armL.rotation.x=armR.rotation.x=-2.4;legL.rotation.x=.5;legR.rotation.x=-.3}
   else{const a=spd>.5&&spd<20?Math.sin(wk+=dt*spd*1.5)*.9:0;legL.rotation.x=a;legR.rotation.x=-a;armL.rotation.x=-a;armR.rotation.x=a}
   {const t=now/1000,sv=spd<20?spd:0;animBack(meO,sv,!P.ground&&S.mode=="run",t);setPet(meO,S.X[2]);if(meO.pet)petTick(meO.pet,P.x,P.y,P.z,P.face,dt,t,true);
     if(S.mode=="run")trailTick(meO,S.X[1],P.x,P.y,P.z,sv,dt,t)}
