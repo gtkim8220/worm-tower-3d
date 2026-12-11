@@ -1,0 +1,7 @@
+services:
+  worm-tower:
+    build: .
+    image: worm-tower-3d:latest
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

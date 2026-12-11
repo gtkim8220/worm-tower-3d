@@ -1,0 +1,9 @@
+{
+  "name": "worm-tower-3d",
+  "version": "1.0.0",
+  "private": true,
+  "description": "지렁이 타워 3D 멀티플레이 서버",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "8.18.0" }
+}
