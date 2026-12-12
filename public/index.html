@@ -436,6 +436,7 @@ function dragonTick(t){
   DR.tail.forEach((m,i)=>m.position.x=Math.sin(t*5-i*.8)*.14);
 }
 // 펫 공격: 가까운 지렁이에게 달려들어 때리고, 펫 등급(1~6)×0.5초 동안 기절시켜요
+const PET_CD=7; // 펫 공격 사이 쉬는 시간(초)
 function petAttack(dt){
   const R=meO.pet,k=S.X[2];
   if(!R||!k||S.mode!="run"){S.pa=null;return}
@@ -447,7 +448,7 @@ function petAttack(dt){
   const a=S.pa;a.t+=dt;const q=Math.min(1,a.t/.35);
   const x=a.x+(w.x-a.x)*q,y=a.y+(wy-a.y)*q+Math.sin(q*Math.PI)*.6,z=a.z+(w.z-a.z)*q;
   R.x=x;R.y=y;R.z=z;R.g.position.set(x,y,z);R.ry=R.g.rotation.y=Math.atan2(w.x-a.x,w.z-a.z);
-  if(q>=1){S.pa=null;S.pc=3;doAct("pet",k);puff(w.x,wy+.3,w.z,0xffe066,14,2.6,.6,2.5);SFX.slap();toast("🐾 펫 공격! 먹보 "+k*.5+"초 기절")}
+  if(q>=1){S.pa=null;S.pc=PET_CD;doAct("pet",k);puff(w.x,wy+.3,w.z,0xffe066,14,2.6,.6,2.5);SFX.slap();toast("🐾 펫 공격! 먹보 "+k*.5+"초 기절")}
 }
 const hum=new THREE.Group();scene.add(hum);
 const meO={g:hum};let legL,legR,armL,armR;
