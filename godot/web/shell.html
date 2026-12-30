@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#121a33">
+<title>지렁이 타워 3D</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+html,body,#canvas{margin:0;padding:0;border:0}
+html,body{height:100%;overflow:hidden;background:#121a33;color:#fff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{display:block;touch-action:none}#canvas:focus{outline:none}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:linear-gradient(#2f6fd6 0,#8cc4f4 62%,#dff1ff 100%);transition:opacity .5s}
+#load.off{opacity:0;pointer-events:none}
+#load h1{margin:0;font-size:clamp(34px,8vw,60px);font-weight:900;color:#ffdb59;-webkit-text-stroke:10px #1a2459;paint-order:stroke fill}
+#worm{display:flex;align-items:flex-end;height:64px}
+#worm i{width:34px;height:34px;margin-left:-9px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffc2cf,#e8708c 60%,#b8475f);animation:w 1s infinite ease-in-out;position:relative}
+#worm i:last-child{width:50px;height:50px}
+#worm i:last-child:before,#worm i:last-child:after{content:"";position:absolute;top:12px;width:9px;height:12px;border-radius:50%;background:#1a1020;box-shadow:inset 2px 2px 0 1px #fff}
+#worm i:last-child:before{left:17px}#worm i:last-child:after{left:33px}
+@keyframes w{50%{transform:translateY(-13px)}}
+#bar{width:min(420px,78vw);height:18px;border-radius:12px;background:#1a245988;padding:3px;box-sizing:border-box}
+#bar b{display:block;height:100%;width:3%;min-width:12px;border-radius:9px;background:linear-gradient(#ff86ab,#ff4d80);transition:width .25s}
+#msg{font-weight:700;color:#1a2459;font-size:16px;white-space:pre-line;line-height:1.5;user-select:text;-webkit-user-select:text}
+#ask{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;padding:max(12vh,24px) 16px 0;background:#060b1ecc;z-index:5}
+#ask.on{display:flex}
+#ask form{width:min(360px,100%);box-sizing:border-box;background:#17204a;border:1px solid #ffffff30;border-radius:20px;padding:20px;display:grid;gap:14px}
+#ask label{font-weight:800;font-size:18px}
+#ask input{font:700 20px inherit;font-family:inherit;padding:12px 14px;border-radius:12px;border:2px solid #ffffff40;background:#0b1130;color:#fff;width:100%;box-sizing:border-box;outline:none;user-select:text;-webkit-user-select:text}
+#ask input:focus{border-color:#ffdb59}
+#ask div{display:flex;gap:10px}
+#ask button{flex:1;font:800 16px inherit;font-family:inherit;padding:12px;border:0;border-radius:12px;color:#fff;background:#ffffff22}
+#ask button[type=submit]{background:#ff4d80}
+@media (prefers-reduced-motion:reduce){#worm i{animation:none}}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas">이 브라우저는 게임 화면을 그릴 수 없어요.</canvas>
+<div id="load"><h1>지렁이 타워 3D</h1><div id="worm" aria-hidden="true"><i style="animation-delay:.6s"></i><i style="animation-delay:.5s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.3s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.1s"></i><i></i></div>
+<div id="bar" role="progressbar" aria-label="불러오는 중"><b></b></div><div id="msg">불러오는 중…</div><noscript>게임을 하려면 자바스크립트를 켜 주세요.</noscript></div>
+<div id="ask"><form><label for="nm">이름 (10자까지)</label><input id="nm" maxlength="10" autocomplete="off" enterkeyhint="done"><div><button type="button" id="no">취소</button><button type="submit">저장</button></div></form></div>
+<script src="$GODOT_URL"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s), load = $("#load"), msg = $("#msg"), fill = $("#bar b"), ask = $("#ask"), nm = $("#nm"), canvas = $("#canvas");
+  // 이름 입력창: 한글 조합과 휴대폰 자판이 잘 되도록 웹 입력창을 씀. 게임이 키를 가로채지 않게 입력창 안에서 이벤트를 멈춤
+  let cb = null;
+  const close = (v) => { ask.classList.remove("on"); nm.blur(); canvas.focus(); const f = cb; cb = null; if (f && v !== null) f(v); };
+  window.wtAskName = (cur, f) => { cb = f; nm.value = cur; ask.classList.add("on"); nm.focus(); nm.select(); };
+  $("#ask form").addEventListener("submit", (e) => { e.preventDefault(); close(nm.value); });
+  $("#no").addEventListener("click", () => close(null));
+  for (const t of ["keydown", "keyup", "keypress", "mousedown", "mouseup", "touchstart", "touchend", "touchmove", "pointerdown", "pointerup", "wheel"]) ask.addEventListener(t, (e) => { e.stopPropagation(); if (t === "keydown" && e.key === "Escape") close(null); });
+  addEventListener("contextmenu", (e) => { if (!ask.contains(e.target)) e.preventDefault(); });
+  const fail = (e) => { console.error(e); $("#bar").style.display = "none"; msg.textContent = "게임을 불러오지 못했어요.\n" + (e && e.message ? e.message : e); };
+  const cfg = $GODOT_CONFIG;
+  const miss = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+  if (miss.length) return fail("이 브라우저에 필요한 기능이 없어요 (WebGL 2가 되는 최신 브라우저를 써 주세요).\n" + miss.join("\n"));
+  canvas.addEventListener("webglcontextlost", () => { load.classList.remove("off"); fail("그래픽 연결이 끊겼어요. 새로고침해 주세요."); });
+  // 첫 방문 때 셰이더를 하나씩 컴파일하면 10초 넘게 걸려서, 엔진을 내려받는 동안 다른 WebGL 화면에서 한꺼번에(병렬로) 미리 컴파일해 브라우저 캐시에 넣어 둠
+  let sd = 0, sn = 0, dl = 0;
+  const show = () => { const p = Math.min(100, dl * 70 + (sn ? sd / sn : 1) * 30); fill.style.width = p + "%"; msg.textContent = dl < 0.995 ? `불러오는 중… ${Math.floor(p)}%` : p < 99.5 ? `그래픽 준비 중… ${Math.floor(p)}%` : "세상을 만드는 중…"; };
+  const warm = async () => {
+    const gl = document.createElement("canvas").getContext("webgl2", { powerPreference: "high-performance" }), ext = gl && gl.getExtension("KHR_parallel_shader_compile");
+    if (!ext) return;
+    let g = ""; try { g = localStorage.getItem("wtg") || ""; } catch {}
+    const q = /^[012]$/.test(g) ? +g : navigator.maxTouchPoints > 0 && matchMedia("(pointer:coarse)").matches ? 1 : 2; // 그래픽 품질별로 필요한 것만
+    const r = await fetch("shaders.json"); if (!r.ok) return;
+    const d = await r.json(), src = d.s.map((x) => x.map((i) => d.l[i]).join("\n")), mk = (t, i) => { const s = gl.createShader(t); gl.shaderSource(s, src[i]); gl.compileShader(s); return s; };
+    const ps = d.p.filter((x) => x[4] >> q & 1).map(([v, f, at, tf]) => { const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, v)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, f)); for (const [i, n] of at) gl.bindAttribLocation(p, i, n); if (tf) gl.transformFeedbackVaryings(p, tf[0], tf[1]); return p; });
+    for (const p of ps) gl.linkProgram(p);
+    sn = ps.length; const t0 = performance.now();
+    let left = ps;
+    while (left.length && performance.now() - t0 < 25000) { left = left.filter((p) => !gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR)); sd = sn - left.length; show(); await new Promise((k) => setTimeout(k, 60)); }
+    window.wtWarm = Math.round(performance.now() - t0); sd = sn; show();
+    return gl;
+  };
+  cfg.onProgress = (c, t) => { if (c > 0 && t > 0) { dl = Math.min(1, c / t); show(); } };
+  const eng = new Engine(cfg), exe = cfg.executable, pack = cfg.mainPack || exe + ".pck";
+  const w = warm().catch((e) => console.warn("셰이더 준비를 건너뜀:", e));
+  Promise.all([eng.init(exe), eng.preloadFile(pack, pack), w])
+    .then(() => { dl = 1; sd = sn; show(); return new Promise((k) => setTimeout(k, 30)); })
+    .then(() => eng.start({ args: ["--main-pack", pack].concat(cfg.args || []) }))
+    .catch(fail);
+  window.wtReady = () => requestAnimationFrame(() => requestAnimationFrame(() => load.classList.add("off")));
+})();
+</script>
+</body>
+</html>

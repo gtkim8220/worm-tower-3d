@@ -3,3 +3,7 @@ node_modules/
 .claude/
 .DS_Store
 *.log
+# Godot
+godot/.godot/
+godot/art/models/
+build/

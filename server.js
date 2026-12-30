@@ -2,7 +2,9 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const zlib = require("zlib");
 const crypto = require("crypto");
+const { pipeline } = require("stream");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -10,7 +12,33 @@ const PUBLIC = path.join(__dirname, "public");
 const MAX_PRESENCE = 4096; // 한 사람의 상태는 4 KiB까지
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 50;
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".wasm": "application/wasm", ".pck": "application/octet-stream" };
+
+const stat = (f) => new Promise((ok) => fs.stat(f, (e, s) => ok(!e && s.isFile() ? s : null)));
+const accepts = (req, enc) => String(req.headers["accept-encoding"] || "").split(",").some((e) => { const [n, q] = e.trim().split(/\s*;\s*q=/); return n === enc && q !== "0" && !/^0\.0*$/.test(q || ""); });
+
+// 큰 파일(.wasm, .pck, .js)은 미리 압축한 .br / .gz 만 두고, 브라우저가 받을 수 있는 쪽으로 보냅니다.
+// (주소가 http면 브라우저는 gzip만 받고, https면 br도 받습니다)
+async function sendFile(req, res, file) {
+  let src = null, enc = "", st;
+  const gz = await stat(file + ".gz");
+  if (accepts(req, "br") && (st = await stat(file + ".br"))) { src = file + ".br"; enc = "br"; }
+  else if (gz && accepts(req, "gzip")) { src = file + ".gz"; enc = "gzip"; st = gz; }
+  else if ((st = await stat(file))) src = file;
+  else if (gz) { src = file + ".gz"; st = gz; }
+  if (!src) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("not found"); }
+  const unzip = src.endsWith(".gz") && !enc && !file.endsWith(".gz"); // 압축을 못 받는 클라이언트에게는 풀어서
+  const tag = `"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${enc && "-" + enc}"`;
+  const head = { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-cache", etag: tag, vary: "accept-encoding", "x-content-type-options": "nosniff" };
+  if (String(req.headers["if-none-match"] || "").includes(tag)) { res.writeHead(304, head); return res.end(); }
+  if (enc) head["content-encoding"] = enc;
+  if (!unzip) head["content-length"] = st.size;
+  if (req.method === "HEAD") { res.writeHead(200, head); return res.end(); }
+  const parts = [fs.createReadStream(src)];
+  if (unzip) parts.push(zlib.createGunzip());
+  res.writeHead(200, head);
+  pipeline(...parts, res, () => {}); // 받는 쪽이 중간에 끊어도 서버는 그대로
+}
 
 const server = http.createServer((req, res) => {
   let url;
@@ -19,13 +47,9 @@ const server = http.createServer((req, res) => {
   let file;
   try { file = path.normalize(path.join(PUBLIC, decodeURIComponent(url.pathname))); } catch { res.writeHead(400); return res.end(); }
   if (file.includes("\0")) { res.writeHead(400); return res.end(); } // 널 문자(%00)가 든 주소는 파일을 읽을 때 예외가 나 서버가 꺼져요
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  if (file !== PUBLIC && !file.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end(); }
   if (url.pathname.endsWith("/")) file = path.join(file, "index.html");
-  fs.readFile(file, (err, buf) => {
-    if (err) { res.writeHead(404, { "content-type": "text/plain" }); return res.end("not found"); }
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-cache" });
-    res.end(buf);
-  });
+  sendFile(req, res, file).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
 });
 
 const wss = new WebSocketServer({ server, path: "/ws", maxPayload: 16 * 1024 });
