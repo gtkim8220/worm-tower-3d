@@ -18,9 +18,9 @@ static func skin(tint := Color.WHITE, p := {}) -> ShaderMaterial:
 	if not _m.has(key):
 		var q := {"tint": tint, "detail": tex("detail")}; q.merge(p); _m[key] = shader("skin", q)
 	return _m[key]
-static func terrain(tint := Color.WHITE, glow := Color.BLACK, tile := 0.25) -> ShaderMaterial:
-	var key := "t" + str(tint) + str(glow) + str(tile)
-	if not _m.has(key): _m[key] = shader("terrain", {"tint": tint, "glow": glow, "tile": tile, "detail": tex("detail"), "nmap": tex("grain_n")})
+static func terrain(tint := Color.WHITE, glow := Color.BLACK, tile := 0.25, snow := 0) -> ShaderMaterial:
+	var key := "t" + str(tint) + str(glow) + str(tile) + str(snow)
+	if not _m.has(key): _m[key] = shader("terrain", {"tint": tint, "glow": glow, "tile": tile, "snow": float(snow), "detail": tex("detail"), "nmap": tex("grain_n")})
 	return _m[key]
 static func inst(n: String, mat: Material, par: Node3D, pos := Vector3.ZERO, shadow := true, vis := 0.0) -> MeshInstance3D:
 	var i := MeshInstance3D.new(); i.mesh = mesh(n); i.material_override = mat; i.position = pos

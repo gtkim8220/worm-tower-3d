@@ -67,7 +67,7 @@ if(on("items")){const B=[-.55,-.6,-.35,.55,.6,.35],h=.021;
 }
 if(on("steps")){
   // 계단: 윗판(색)과 돌 몸통. 구역마다 폭이 다름. 색 r 채널에 몸통 아래쪽 그늘을 넣음
-  for(let z=0;z<5;z++){const w=4-.3*z;out.push(write("step_cap"+z,merge([rbox(w+.1,.17,.9,.05),0,-.085,0])));const b=rbox(w-.08,2.6,.86,.05,1);b.C=b.P.map(p=>{const v=.45+.55*(p[1]/2.6+.5);return[v,v,v]});out.push(write("step_body"+z,merge([b,0,-1.45,0])))}
+  for(let z=0;z<7;z++){const w=4-.3*z;out.push(write("step_cap"+z,merge([rbox(w+.1,.17,.9,.05),0,-.085,0])));const b=rbox(w-.08,2.6,.86,.05,1);b.C=b.P.map(p=>{const v=.45+.55*(p[1]/2.6+.5);return[v,v,v]});out.push(write("step_body"+z,merge([b,0,-1.45,0])))}
   out.push(write("land_cap",merge([rbox(4.5,.2,4.5,.06),0,-.1,0])));{const b=rbox(4.3,2.5,4.3,.07,1);b.C=b.P.map(p=>{const v=.45+.55*(p[1]/2.5+.5);return[v,v,v]});out.push(write("land_body",merge([b,0,-1.42,0])))}
   out.push(write("safe_cap",merge([rbox(5.1,.22,5.1,.07),0,-.11,0])));{const b=rbox(4.9,2.5,4.9,.07,1);b.C=b.P.map(p=>{const v=.45+.55*(p[1]/2.5+.5);return[v,v,v]});out.push(write("safe_body",merge([b,0,-1.42,0])))}
   out.push(write("van_slab",merge([rbox(1,.4,.8,.07),0,-.2,0])));

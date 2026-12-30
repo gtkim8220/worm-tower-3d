@@ -53,7 +53,7 @@ html,body{height:100%;overflow:hidden;background:#121a33;color:#fff;font-family:
   for (const t of ["keydown", "keyup", "keypress", "mousedown", "mouseup", "touchstart", "touchend", "touchmove", "pointerdown", "pointerup", "wheel"]) ask.addEventListener(t, (e) => { e.stopPropagation(); if (t === "keydown" && e.key === "Escape") close(null); });
   addEventListener("contextmenu", (e) => { if (!ask.contains(e.target)) e.preventDefault(); });
   const fail = (e) => { console.error(e); $("#bar").style.display = "none"; msg.textContent = "게임을 불러오지 못했어요.\n" + (e && e.message ? e.message : e); };
-  const cfg = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8712216,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+  const cfg = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":9212924,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
   const miss = Engine.getMissingFeatures({ threads: false });
   if (miss.length) return fail("이 브라우저에 필요한 기능이 없어요 (WebGL 2가 되는 최신 브라우저를 써 주세요).\n" + miss.join("\n"));
   canvas.addEventListener("webglcontextlost", () => { load.classList.remove("off"); fail("그래픽 연결이 끊겼어요. 새로고침해 주세요."); });

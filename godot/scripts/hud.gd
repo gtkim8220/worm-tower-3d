@@ -105,7 +105,7 @@ func txt(p: Vector2, t: String, s: int, c := Color.WHITE, al := 0, w := -1.0, ol
 func ico(n: String, r: Rect2, c := Color.WHITE) -> void: draw_texture_rect(Art.thumb(n) if n.begins_with("it_") or n.begins_with("c_") else Art.icon(n), r, false, c)
 func tw(t: String, s: int) -> float: return F.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
 const DARK := Color(0.05, 0.08, 0.18, 0.62)
-const ZC := [Color(0.42, 0.86, 0.42), Color(0.55, 0.78, 1.0), Color(1.0, 0.55, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.32, 0.55)]
+const ZC := [Color(0.42, 0.86, 0.42), Color(0.55, 0.78, 1.0), Color(1.0, 0.55, 0.25), Color(0.35, 0.65, 1.0), Color(1.0, 0.32, 0.55), Color(0.62, 0.92, 1.0), Color(0.35, 0.95, 0.5)]
 func _draw() -> void:
 	var W := size.x; var H := size.y; var top := 10 + ins.x; var sm := small()
 	if g.mode != "run": _toast(W, H); return
@@ -165,7 +165,7 @@ func _bar(H: float) -> void:
 	if L < 60: return
 	var at := func(s: float) -> float: return y1 - L * clampf(s, 0, D.N) / D.N
 	box(Rect2(x - 8, y0 - 8, 16, L + 16), DARK, 8)
-	for z in 5: draw_rect(Rect2(x - 4, at.call((z + 1) * 204.0), 8, L / 5 - 1.5), Color(ZC[z], 0.35))
+	for z in D.ZN: draw_rect(Rect2(x - 4, at.call((z + 1) * 204.0), 8, L / D.ZN - 1.5), Color(ZC[z], 0.35))
 	draw_rect(Rect2(x - 4, at.call(g.best), 8, y1 - at.call(g.best)), Color(1, 0.88, 0.45, 0.55))
 	for k in range(3, D.KMAX + 1):
 		if Tower.sec(k) != "": draw_rect(Rect2(x + 5, at.call(21.0 * k + 15), 3, L * 10 / D.N), Color(1, 0.62, 0.2, 0.9))
@@ -176,7 +176,7 @@ func _bar(H: float) -> void:
 		var d: Dictionary = g.net.peers[k]
 		if D.num(d, "r") != 1 or not D.has_num(d, "s"): continue
 		var l := D.ints(d.get("L"), D.LOOKN); var p := Vector2(x, at.call(D.num(d, "s"))); draw_circle(p, 7, Color.WHITE); draw_circle(p, 5, D.col(D.CLOTH[l[3]]) if l.size() else Color(0.5, 0.8, 1))
-	var wy: float = at.call(g.wi); ico("worm", Rect2(x - 12, wy - 12, 24, 24)); txt(Vector2(x + 16, wy + 4), ["", "먹보", "먹보 2단계", "보스"][g._stage()], 11, Color(1, 0.55, 0.62), 0, -1, 4)
+	var wy: float = at.call(g.wi); var fk := D.foe_of(g.wi); ico(D.FOE[fk][2], Rect2(x - 12, wy - 12, 24, 24)); txt(Vector2(x + 16, wy + 4), ["", "먹보", "먹보 2단계", "보스"][g._stage()] if fk == 0 else ["", "꽁꽁이", "부우"][fk], 11, Color(1, 0.55, 0.62), 0, -1, 4)
 	var me := Vector2(x, at.call(float(g.step))); draw_circle(me, 9, Color.WHITE); draw_circle(me, 6.5, GOLD)
 func _board(W: float, sm: bool) -> void:
 	var n := mini(6, lb.size()); var w := 190.0 if not sm else 142.0; var s := 14 if not sm else 12; var x := W - ins.y - w - 12; var y := 10 + ins.x if not sm else 108 + ins.x; box(Rect2(x, y, w, 32 + n * 22), DARK, 14); ico("trophy", Rect2(x + 10, y + 7, 18, 18)); txt(Vector2(x + 33, y + 21), "순위", s, Color(1, 1, 1, 0.9), 0, -1, 0); ico("people", Rect2(x + w - 46, y + 8, 16, 16), Color(1, 1, 1, 0.8)); txt(Vector2(x + w - 12, y + 21), str(lb.size()), s, Color(1, 1, 1, 0.9), 2, -1, 0)

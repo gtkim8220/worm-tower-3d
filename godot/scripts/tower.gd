@@ -33,7 +33,7 @@ static func ob_at(i: int) -> String:
 		"lift": return "gap" if j >= 7 and j <= 12 else ""
 	return "pad" if j == 7 else ("gap" if j >= 8 and j <= 14 else "")
 func safe_step(s: int) -> int:
-	while s > 0 and bad.has(s): s -= 1
+	while s > 0 and (bad.has(s) or ob_at(s) == "bar"): s -= 1 # 막대 칸에 내려놓으면 바로 또 맞고 떨어짐
 	return s
 func pos(f: float) -> Vector3:
 	if f <= 0.0: return Vector3(6, 0, f * 0.8)
@@ -71,10 +71,10 @@ func _ready() -> void:
 				if ob == "pad": pads.append(Vector3(cx, y, cz)); _pad(cx, y, cz, dx, dz)
 			if ob == "bar":
 				var b := Bar.new(); b.i = i; b.x = cx; b.y = y; b.z = cz; b.dx = dx; b.dz = dz
-				b.w = (-1 if bars.size() % 2 else 1) * (1.8 + bars.size() % 3 * 0.25) * (1 + 0.2 * D.zone_of(i)); bars.append(b)
+				b.w = (-1 if bars.size() % 2 else 1) * (1.8 + bars.size() % 3 * 0.25) * (1 + 0.2 * minf(4, D.zone_of(i))); bars.append(b)
 			pts.append(Vector3(cx, y, cz))
 			if i >= 60 and i % 60 == 0: _room(i, y, cx, cz, dx, dz, 4.6)
-			if i in [204, 408, 612, 816] or i == 1: _arch(i, Vector3(cx, y, cz), dx, dz)
+			if i in [204, 408, 612, 816, 1020, 1224] or i == 1: _arch(i, Vector3(cx, y, cz), dx, dz)
 	_draw_steps(); _obby(); _lucky(); _spire()
 	goal = Node3D.new(); goal.position = pts[D.N]; add_child(goal)
 	Art.inst("trophy", Art.skin(Color.WHITE, {"rough": 0.22, "metal": 0.55, "rim": 0.9, "em": Color(1, 0.7, 0.2), "em_v": 0.25}), goal, Vector3(0, 0.25, 0)).scale = Vector3.ONE * 1.25
@@ -98,8 +98,8 @@ var _lant: Array = []
 func _lantern(p: Vector3, i: int) -> void: _lant.append([Transform3D(Basis(), p), i])
 func _arch(i: int, p: Vector3, dx: float, dz: float) -> void:
 	var z := D.zone_of(i); var g := Node3D.new(); g.position = p; g.rotation.y = atan2(dx, dz); add_child(g)
-	var tint: Color = [Color(1.0, 0.92, 0.78), Color(1.1, 1.08, 1.15), Color(0.5, 0.36, 0.34), Color(0.42, 0.52, 0.78), Color(0.48, 0.3, 0.55)][z]
-	var glow: Color = [Color.BLACK, Color.BLACK, Color(1, 0.3, 0.05), Color(0.1, 0.6, 1), Color(1, 0.1, 0.35)][z]
+	var tint: Color = [Color(1.0, 0.92, 0.78), Color(1.1, 1.08, 1.15), Color(0.5, 0.36, 0.34), Color(0.42, 0.52, 0.78), Color(0.48, 0.3, 0.55), Color(0.92, 1.05, 1.2), Color(0.36, 0.40, 0.42)][z]
+	var glow: Color = [Color.BLACK, Color.BLACK, Color(1, 0.3, 0.05), Color(0.1, 0.6, 1), Color(1, 0.1, 0.35), Color(0.25, 0.8, 1), Color(0.25, 1, 0.45)][z]
 	Art.inst("arch", Art.terrain(tint, glow, 0.35), g, Vector3(0, -0.5, 0), true, 170)
 	var l := Art.label(D.ZONE[z].split(" · ")[1] if i > 1 else "지렁이 타워", Color(1, 0.93, 0.7), 0.009); l.position = Vector3(0, 6.65, -0.75); l.billboard = BaseMaterial3D.BILLBOARD_DISABLED; l.rotation.y = PI; l.visibility_range_end = 60; g.add_child(l)
 
@@ -113,7 +113,7 @@ func _room(i: int, y: float, x: float, z: float, dx: float, dz: float, off: floa
 	var ti := MeshInstance3D.new(); ti.mesh = tm; ti.position.y = 0.02; ti.scale.y = 0.3; ti.visibility_range_end = 120; ti.material_override = Art.shader("crystal", {"col": Color(0.2, 1, 0.55), "power": 2.2}); ti.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.add_child(ti)
 	var c := Chest.new(); c.beam = _beam(r, Color(0.15, 1.0, 0.5), 0.34, 11)
 	for q in [Vector3(2.15, 0, 2.15), Vector3(2.15, 0, -2.15)]: _lant.append([Transform3D(Basis(), r.transform * q), i])
-	c.x = rx + dz * 1.2; c.z = rz - dx * 1.2; c.y = y; c.k = i / 60.0; c.tr = 0 if i < D.N * 0.3 else 1 if i < D.N * 0.55 else 2 if i < D.N * 0.8 else 3
+	c.x = rx + dz * 1.2; c.z = rz - dx * 1.2; c.y = y; c.k = i / 60.0; c.tr = 0 if i < D.N1 * 0.3 else 1 if i < D.N1 * 0.55 else 2 if i < D.N1 * 0.8 else 3
 	var g := Node3D.new(); g.position = Vector3(c.x, y, c.z); g.rotation.y = atan2(dx, dz); add_child(g); g.scale = Vector3.ONE * 1.12
 	var metal := Art.skin(D.col(D.CHC[c.tr]), {"rough": 0.25, "metal": 0.6, "rim": 0.8}); var wood := Art.skin(D.col(D.CHW[c.tr]), {"rough": 0.6})
 	Art.inst("chest_wood", wood, g, Vector3.ZERO, true, 90); Art.inst("chest_metal", metal, g, Vector3.ZERO, true, 90); Art.inst("coins", Art.skin(Color.WHITE, {"rough": 0.25, "metal": 0.4, "em": Color(1, 0.7, 0.2), "em_v": 0.5}), g, Vector3.ZERO, false, 60)
@@ -134,7 +134,7 @@ func _obby() -> void:
 		if sec(k) != "lift": continue
 		var a := 21 * k + 7; var c1 := pts[a + 2]; var c2 := pts[a + 3]; var p0 := pts[a - 1]; var p1 := pts[a]; var l := Lift.new(); var s := St.new()
 		s.x = (c1.x + c2.x) / 2; s.z = (c1.z + c2.z) / 2; s.ax = roundf((p1.x - p0.x) / 0.8); s.az = roundf((p1.z - p0.z) / 0.8); s.ha = 2.1; s.hp = 1.8; s.n = a - 1
-		l.y0 = p0.y; l.y1 = pts[a + 6].y; s.y = l.y0; l.s = s; l.t = 5.0 - 0.5 * D.zone_of(a); l.ph = k * 0.37
+		l.y0 = p0.y; l.y1 = pts[a + 6].y; s.y = l.y0; l.s = s; l.t = maxf(2.8, 5.0 - 0.5 * D.zone_of(a)); l.ph = k * 0.37
 		l.m = Art.inst("lift", lm, self, Vector3(s.x, s.y, s.z), true, 150); l.m.rotation.y = atan2(s.ax, s.az)
 		for sd in [-1.0, 1.0]:
 			var c := CylinderMesh.new(); c.top_radius = 0.075; c.bottom_radius = 0.075; c.height = l.y1 - l.y0 + 1.6; c.radial_segments = 10; var ri := MeshInstance3D.new(); ri.mesh = c; ri.material_override = rail; ri.visibility_range_end = 150
@@ -150,7 +150,7 @@ func _obby() -> void:
 			if D.zone_of(e[1]) == z: x.append(e[0])
 		if x.is_empty(): continue
 		Art.multi(Art.mesh("lantern"), Art.skin(Color(0.8, 0.8, 0.95), {"rough": 0.4, "metal": 0.4}), x, self, [], [], true, 160)
-		Art.multi(Art.mesh("lantern_glow"), Art.shader("crystal", {"col": [Color(1, 0.75, 0.35), Color(1, 0.85, 0.55), Color(1, 0.4, 0.1), Color(0.3, 0.8, 1), Color(1, 0.25, 0.5)][z], "power": 2.6}), x, self, [], [], false, 200)
+		Art.multi(Art.mesh("lantern_glow"), Art.shader("crystal", {"col": [Color(1, 0.75, 0.35), Color(1, 0.85, 0.55), Color(1, 0.4, 0.1), Color(0.3, 0.8, 1), Color(1, 0.25, 0.5), Color(0.55, 0.9, 1), Color(0.35, 1, 0.5)][z], "power": 2.6}), x, self, [], [], false, 200)
 func _lucky() -> void:
 	var mat := Art.skin(Color.WHITE, {"rough": 0.3, "rim": 0.7, "em": Color(1, 0.65, 0.15), "em_v": 0.28}); var k := 1
 	while 21 * k + 3 < D.N - 5:
@@ -159,7 +159,7 @@ func _lucky() -> void:
 		var q := Lucky.new(); q.i = i; q.x = pts[i].x; q.y = pts[i].y + 1.3; q.z = pts[i].z; q.m = Art.inst("lucky", mat, self, Vector3(q.x, q.y, q.z), true, 120); luckies.append(q)
 func _spire() -> void:
 	# 가운데 기둥: 높이마다 반지름이 다른 원통을 하나의 메시로
-	var mat := Art.shader("spire", {"detail": Art.tex("detail"), "nmap": Art.tex("brick_n")}); var H := 9.0; var cnt := 56
+	var mat := Art.shader("spire", {"detail": Art.tex("detail"), "nmap": Art.tex("brick_n")}); var H := 9.0; var cnt := 80
 	var prof := [[0.0, 2.35, 0.75], [0.5, 2.75, 1.0], [1.0, 2.75, 1.05], [1.25, 2.3, 0.7], [7.9, 2.2, 1.0], [8.3, 2.5, 0.8], [9.0, 2.35, 0.75]]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var seg := 28
 	for r in prof.size() - 1:
@@ -173,7 +173,7 @@ func _spire() -> void:
 		var xf := []
 		for j in 4: xf.append(Transform3D(Basis(), center + Vector3(0, (g + j) * H - 0.4, 0)))
 		var o := Art.multi(m, mat, xf, self, [], [], true, 300); o.extra_cull_margin = 6; g += 4
-	var top := Node3D.new(); top.position = center + Vector3(0, cnt * H, 0); add_child(top); var cm := Art.inst("crystal", Art.shader("crystal", {"col": Color(1, 0.3, 0.6), "power": 1.8}), top); cm.scale = Vector3.ONE * 2.6; _beam(top, Color(1, 0.35, 0.65), 2.0, 70)
+	var top := Node3D.new(); top.position = center + Vector3(0, cnt * H, 0); add_child(top); var cm := Art.inst("crystal", Art.shader("crystal", {"col": Color(0.3, 1, 0.5), "power": 1.8}), top); cm.scale = Vector3.ONE * 2.6; _beam(top, Color(0.35, 1, 0.55), 2.0, 70)
 
 func reset() -> void:
 	for v in vans: v.van = 0; v.off = false; v.m.visible = true; v.m.position.x = v.x; v.mat.set_shader_parameter("power", 0.8)

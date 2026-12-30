@@ -8,7 +8,7 @@ varying vec3 wp; varying vec3 vc;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vc = COLOR.rgb; }
 vec3 zc(float y) {
 	float z = y / 102.0; vec3 a = vec3(0.66, 0.58, 0.47), b = vec3(0.80, 0.78, 0.82), c = vec3(0.27, 0.20, 0.20), d = vec3(0.23, 0.29, 0.44), e = vec3(0.23, 0.14, 0.27);
-	return z < 1.0 ? mix(a, b, smoothstep(0.85, 1.0, z)) : z < 2.0 ? mix(b, c, smoothstep(1.85, 2.0, z)) : z < 3.0 ? mix(c, d, smoothstep(2.85, 3.0, z)) : mix(d, e, smoothstep(3.85, 4.0, z));
+	return z < 1.0 ? mix(a, b, smoothstep(0.85, 1.0, z)) : z < 2.0 ? mix(b, c, smoothstep(1.85, 2.0, z)) : z < 3.0 ? mix(c, d, smoothstep(2.85, 3.0, z)) : z < 4.5 ? mix(d, e, smoothstep(3.85, 4.0, z)) : z < 5.5 ? mix(e, vec3(0.62, 0.78, 0.92), smoothstep(4.85, 5.0, z)) : mix(vec3(0.62, 0.78, 0.92), vec3(0.17, 0.23, 0.20), smoothstep(5.85, 6.0, z));
 }
 void fragment() {
 	vec2 uv = vec2(UV.x * 5.0, -wp.y * 0.33);
@@ -21,7 +21,8 @@ void fragment() {
 	f.x += 0.0; float arch = f.y > 0.6 ? length(vec2(f.x, f.y - 0.6)) : max(abs(f.x), -(f.y + 0.9) + 0.42);
 	float win = smoothstep(0.44, 0.40, arch); float frame = smoothstep(0.62, 0.58, arch) - win;
 	float bars = step(0.045, abs(f.x)) * step(0.045, abs(fract(f.y * 1.6) - 0.5));
-	vec3 wc = z < 2.0 ? vec3(1.0, 0.70, 0.28) : z < 3.0 ? vec3(1.0, 0.36, 0.08) : z < 4.0 ? vec3(0.25, 0.75, 1.0) : vec3(1.0, 0.12, 0.35);
+	vec3 wc = z < 2.0 ? vec3(1.0, 0.70, 0.28) : z < 3.0 ? vec3(1.0, 0.36, 0.08) : z < 4.0 ? vec3(0.25, 0.75, 1.0) : z < 5.0 ? vec3(1.0, 0.12, 0.35) : z < 6.0 ? vec3(0.45, 0.85, 1.0) : vec3(0.3, 1.0, 0.45);
+	if (z > 4.9 && z < 6.0) c = mix(c, vec3(0.9, 0.96, 1.0), smoothstep(0.55, 0.72, d2.b * 0.75 + d.g * 0.3) * smoothstep(4.9, 5.1, z) * 0.85); // 눈
 	c = mix(c, c * 1.5 + 0.05, frame);
 	ALBEDO = mix(c, vec3(0.03), win);
 	EMISSION = wc * win * bars * 1.5;

@@ -3,6 +3,9 @@
 Godot 4.8로 만든 게임(`godot/`, 웹으로 내보낸 결과는 `public/`)과 멀티플레이 중계 서버(`server.js`)를 한 컨테이너로 띄웁니다.
 같은 주소로 접속한 사람끼리 서로 보이고, 지렁이 한 마리가 모두를 쫓습니다.
 
+탑은 7구역 1428칸입니다. 1~5구역(1020칸까지)은 지렁이 먹보가, 6구역 얼음 왕국은 설인 꽁꽁이가,
+7구역 유령 성은 유령왕 부우가 쫓아옵니다. ([화면](docs/new-zones.jpg))
+
 ## 실행
 
 ```bash
@@ -61,7 +64,7 @@ docker buildx build --platform linux/amd64 -t worm-tower-3d:amd64 --load .
 | `tools/build.sh` | 에셋 → 가져오기 → 웹 내보내기 → 압축까지 한 번에 |
 | `tools/shaders.mjs` | 첫 방문 로딩을 줄이는 셰이더 목록(`public/shaders.json.gz`) 만들기 |
 | `public/` | 내보낸 결과. 큰 파일은 압축본(`.gz`)만 둡니다 |
-| `docs/` | 이전 three.js 버전과 비교한 화면 |
+| `docs/` | 이전 three.js 버전과 비교한 화면, 새 구역 화면 |
 
 ## 게임 고치기
 

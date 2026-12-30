@@ -17,12 +17,16 @@ vec3 stone_col(float z) {
 	if (z < 1.5) return vec3(0.90, 0.88, 0.94);
 	if (z < 2.5) return vec3(0.40, 0.30, 0.30);
 	if (z < 3.5) return vec3(0.36, 0.44, 0.66);
-	return vec3(0.38, 0.26, 0.48);
+	if (z < 4.5) return vec3(0.38, 0.26, 0.48);
+	if (z < 5.5) return vec3(0.80, 0.92, 1.0);
+	return vec3(0.27, 0.33, 0.30);
 }
 vec3 glow_col(float z) {
 	if (z < 2.5) return vec3(1.0, 0.33, 0.05);
 	if (z < 3.5) return vec3(0.15, 0.7, 1.0);
-	return vec3(1.0, 0.1, 0.3);
+	if (z < 4.5) return vec3(1.0, 0.1, 0.3);
+	if (z < 5.5) return vec3(0.3, 0.8, 1.0);
+	return vec3(0.25, 1.0, 0.4);
 }
 void fragment() {
 	vec3 t, b; vec3 n = normalize(wn);
@@ -33,12 +37,15 @@ void fragment() {
 		vec3 c = to_lin(tint);
 		// 옆면은 살짝 진하게, 윗면은 결이 있는 매끈한 돌
 		c *= mix(0.72, 1.0, mt) * (0.80 + 0.42 * d.g) * (0.88 + 0.26 * d2.b);
-		c = mix(c, vec3(dot(c, vec3(0.33))), zone * 0.03);
+		c = mix(c, vec3(dot(c, vec3(0.33))), min(zone, 4.0) * 0.03);
 		vec3 nt = texture(nmap, uv * 0.3).rgb * 2.0 - 1.0; nt.xy *= 0.28;
 		n = normalize(t * nt.x + b * nt.y + n * nt.z);
 		// 1구역 가장자리에 이끼
 		float moss = zone < 0.5 ? smoothstep(0.64, 0.74, d2.b * 0.62 + d.g * 0.5) * mt * 0.32 : 0.0;
 		c = mix(c, vec3(0.13, 0.27, 0.05) * (0.7 + d.g * 0.7), moss);
+		// 6구역은 눈이 덮이고 7구역은 색이 바램
+		float snow = zone > 4.5 && zone < 5.5 ? smoothstep(0.50, 0.66, d2.b * 0.62 + d.g * 0.5) * mt * 0.85 : 0.0; c = mix(c, vec3(0.86, 0.93, 1.0), snow);
+		if (zone > 5.5) c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(0.8, 1.05, 0.9), 0.35);
 		ALBEDO = c; ROUGHNESS = mix(0.42 + d.g * 0.28, 0.95, moss); SPECULAR = 0.45;
 		if (zone > 1.5) EMISSION = to_lin(tint) * glow_col(zone) * 0.16 * (1.0 - mt);
 	} else {

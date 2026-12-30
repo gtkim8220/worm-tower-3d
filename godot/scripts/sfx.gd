@@ -2,7 +2,7 @@ class_name Sfx
 extends Node
 var muted := false; var pl := []; var st := {}; var music := AudioStreamPlayer.new(); var k := 0; var on := false
 func _ready() -> void:
-	for n in ["jump", "land", "chest", "slap", "freeze", "item", "whoosh", "slip", "safe", "caught", "win", "beat", "emote", "stage", "growl", "dash", "boing", "bonk", "crack", "warn", "step"]: st[n] = load("res://art/sfx/%s.wav" % n)
+	for n in ["jump", "land", "chest", "slap", "freeze", "item", "whoosh", "slip", "safe", "caught", "win", "beat", "emote", "stage", "growl", "roar", "boo", "dash", "boing", "bonk", "crack", "warn", "step"]: st[n] = load("res://art/sfx/%s.wav" % n)
 	for i in 14: var p := AudioStreamPlayer.new(); add_child(p); pl.append(p)
 	var b: AudioStreamWAV = load("res://art/sfx/bgm.wav"); b.loop_mode = AudioStreamWAV.LOOP_FORWARD; b.loop_begin = 0; b.loop_end = int(b.get_length() * b.mix_rate) - 1; music.stream = b; music.volume_db = -15.0; add_child(music)
 func start() -> void: # 브라우저는 첫 입력 뒤에만 소리를 낼 수 있음

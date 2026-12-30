@@ -58,7 +58,7 @@ func _process(dt: float) -> void:
 	if visible and not drag: g.spin = lerp_angle(g.spin, sin(g.T * 0.5) * 0.45, minf(1, dt * 1.2))
 func refresh() -> void:
 	if not g.hid and g.wallet >= D.HIDP: g.hid = true; g.save(); msg = "숨겨진 상점이 열렸어요!"
-	sub.text = msg if msg != "" else "먹보를 피해 1020칸 꼭대기까지!"; wal.text = "$" + D.money(g.wallet); nameb.text = g.nick; _tools()
+	sub.text = msg if msg != "" else "추격자를 피해 %d칸 꼭대기까지!" % D.N; wal.text = "$" + D.money(g.wallet); nameb.text = g.nick; _tools()
 	var sv := scroll.scroll_vertical
 	for c in body.get_children(): body.remove_child(c); c.queue_free()
 	[_look, _cos, _items, _hidden][tab].call(); scroll.set_deferred("scroll_vertical", sv)

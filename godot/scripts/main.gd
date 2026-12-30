@@ -1,6 +1,6 @@
 extends Node3D
 ## 지렁이 타워 3D 본체. 규칙과 수치는 three.js 버전의 loop()를 그대로 옮긴 것입니다.
-var tower := Tower.new(); var world := World.new(); var fx := Fx.new(); var sfx := Sfx.new(); var net := Net.new(); var worm := Worm.new(); var me := Char.new(); var cam := Camera3D.new(); var hud: Hud; var shop: Shop; var dragon: Dragon; var post: ShaderMaterial; var post_r: ColorRect; var post_l := CanvasLayer.new()
+var tower := Tower.new(); var world := World.new(); var fx := Fx.new(); var sfx := Sfx.new(); var net := Net.new(); var worm := Worm.new(); var foes: Array[Foe] = [null, Foe.new(1), Foe.new(2)]; var last_fk := 0; var me := Char.new(); var cam := Camera3D.new(); var hud: Hud; var shop: Shop; var dragon: Dragon; var post: ShaderMaterial; var post_r: ColorRect; var post_l := CanvasLayer.new()
 # 플레이어
 var P := Vector3(6.4, 0, -2.6); var vy := 0.0; var face := PI; var ground := true; var step := 0; var best := 0; var kx := 0.0; var kz := 0.0; var on: Tower.St; var safe := false; var gy := 0.0
 # 지렁이
@@ -16,7 +16,7 @@ var q_set := -1; var q := 2; var q_t := 0.0; var q_n := 0; var q_bad := 0; var q
 
 func _ready() -> void:
 	touch = DisplayServer.is_touchscreen_available(); randomize(); _load()
-	for n in [world, tower, fx, sfx, net, worm, me, cam]: add_child(n)
+	for n in [world, tower, fx, sfx, net, worm, foes[1], foes[2], me, cam]: add_child(n)
 	cam.fov = 60; cam.near = 0.12; cam.far = 1500; cam.current = true
 	post_l.layer = 0; add_child(post_l); post_r = ColorRect.new(); post_r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); post_r.mouse_filter = Control.MOUSE_FILTER_IGNORE; post = Art.shader("post"); post_r.material = post; post_l.add_child(post_r)
 	apply_look(); me.set_name_label(nick, Color(1, 0.9, 0.45)); me.stepped.connect(func() -> void: if mode == "run": sfx.play("step", 0.35, randf_range(0.85, 1.2)); fx.puff(P + Vector3(0, 0.06, 0), Color(0.95, 0.92, 0.86, 0.4), 1, 0.5, 0.35, 0.3, "p_puff", 0.09))
@@ -157,17 +157,18 @@ func key(a: int, b: int) -> bool: return Input.is_physical_key_pressed(a) or Inp
 
 # ---------- 매 프레임 ----------
 ## 불러오기 화면 뒤에서 구역마다 한 장면씩 미리 그려 둠. 처음 보는 재질 때문에 플레이 중에 멈칫하지 않게 함
-const WARM := [4, 30, 64, 118, 300, 520, 706, 926, 1010]
+const WARM := [4, 30, 64, 118, 300, 520, 706, 926, 1010, 1100, 1300]
 var warm := 0
 func _warm() -> bool:
 	if warm > WARM.size() or dev: return false
 	if warm == WARM.size():
-		warm += 1; dragon.visible = false; worm.visible = false; wi = -12; me.set_ghost(0); fx.clear(); shop_snap = true; world.tick(0, 0, P, cpos, true)
+		warm += 1; dragon.visible = false; worm.visible = false; foes[1].visible = false; foes[2].visible = false; wi = -12; me.set_ghost(0); fx.clear(); shop_snap = true; world.tick(0, 0, P, cpos, true)
 		if OS.has_feature("web"): JavaScriptBridge.eval("window.wtReady&&window.wtReady()")
 		return false
 	var s: int = WARM[warm]; var p := tower.pos(s) + Vector3(0, 0.1, 0); var q := tower.pos(s + 5); var b := (p - q); b.y = 0; b = b.normalized(); warm += 1; T += 0.02
 	if not dragon: dragon = Dragon.new(); add_child(dragon)
 	dragon.visible = true; dragon.tick(T, q + Vector3(0, 3, 0), 0, 0); wi = s + 3; worm.visible = true; worm.tick(0.02, T, wpos(), p, 1 + warm % 3, 0, warm % 2 == 0, false, 0.5)
+	for k in [1, 2]: foes[k].visible = true; foes[k].tick(0.02, T, wpos() + b * (k * 2.0), p, warm % 3, warm % 2 == 0, warm % 4 == 0, 0.5)
 	me.position = p; me.set_ghost(0.6 if warm % 2 else 0.0); me.animate(0.02, T, 3, true, 0, 0)
 	for k in ["p_puff", "p_star", "p_glow", "p_heart"]: fx.puff(p + Vector3(0, 1, 0), Color.WHITE, 2, 1, 0.5, 1, k, 0.2)
 	fx.ring(p, Color.WHITE, 0.4); fx.tick(0.02); cam.fov = 70; cam.position = p + b * 9 + Vector3(0, 5, 0); cam.look_at(p + Vector3(0, 1, 0)); tower.tick(0.02, T, cam.position.y, func(_v: Tower.St) -> void: pass); world.tick(0.02, T, p, cam.position, true); return true
@@ -231,17 +232,17 @@ func _run(dt: float) -> void:
 			var sg := -signf(b.w * al); if sg == 0: sg = 1
 			var nx := b.dz; var nz := -b.dx; var side := signf(sin(b.a) * sg * nx + cos(b.a) * sg * nz); if side == 0: side = 1
 			kx = nx * side * 9; kz = nz * side * 9; vy = 7; ground = false; hit_t = 0.6; sfx.play("bonk"); fx.puff(P + Vector3(0, 0.8, 0), Color(1, 0.95, 0.7), 8, 2.5, 0.4, 1.5, "p_star", 0.3); shake = 0.45; break
-	var z := D.zone_of(best); if z > tier: tier = z; sfx.play("stage"); hud.big(D.ZONE[z], "계단이 좁아지고 더 빨라져요")
+	var z := D.zone_of(best); if z > tier: tier = z; sfx.play("stage"); hud.big(D.ZONE[z], ["", "", "", "", "", "설인 꽁꽁이가 기다리고 있어요", "유령왕 부우가 기다리고 있어요"][z] if z > 4 else "계단이 좁아지고 더 빨라져요")
 	var k := step / 21; if Tower.sec(k) != "" and not sec_seen.has(k) and step % 21 >= 2: sec_seen[k] = true; hud.toast(D.OBN[Tower.sec(k)], "up" if Tower.sec(k) in ["lift", "pad"] else "sparkle")
 	if P.y < tower.pos(step).y - 14: var rs := tower.safe_step(step); step = rs; P = tower.pos(rs) + Vector3(0, 0.6, 0); vy = 0; kx = 0; kz = 0; safe = false; cpos = P + Vector3(sin(yaw) * 9, 5, cos(yaw) * 9); fx.ring(P, Color(0.8, 0.9, 1))
 	grace -= dt; safe_t -= dt; if riding: safe_t = 1
-	var w := wpos(); var vs := worm.vs
+	var w := wpos(); var vs := _vs()
 	if grace <= 0 and safe_t <= 0 and Vector3(w.x - P.x, w.y + 0.7 * vs - (P.y + 0.4), w.z - P.z).length() < 1.6 * sqrt(vs) and w_stun <= 0 and w_delay <= 0 and not in_safe():
 		if inv.has("totem"):
 			inv.totem -= 1; if inv.totem <= 0: inv.erase("totem")
 			do_act("totem"); safe_t = 1.5; hud.toast("토템이 살려줬어요!", "it_totem"); sfx.play("safe"); fx.puff(P + Vector3(0, 1, 0), Color(0.4, 1, 0.6), 24, 3.5, 0.9, 3, "p_star", 0.32); fx.ring(P + Vector3(0, 1, 0), Color(0.4, 1, 0.6), 0.6); shake = 0.4
 		else: sfx.play("caught"); to_shop("잡혔다! 상점으로 돌아왔어요"); return
-	if in_safe() and zone_seen != step: zone_seen = step; sfx.play("safe"); hud.toast("세이프존! 지렁이가 못 들어와요", "shield"); fx.ring(P + Vector3(0, 0.3, 0), Color(0.35, 1, 0.6), 0.7)
+	if in_safe() and zone_seen != step: zone_seen = step; sfx.play("safe"); hud.toast("세이프존! 추격자가 못 들어와요", "shield"); fx.ring(P + Vector3(0, 0.3, 0), Color(0.35, 1, 0.6), 0.7)
 	for c in tower.chests:
 		if not safe or c.open or absf(P.y - c.y) >= 2 or Vector2(P.x - c.x, P.z - c.z).length() >= 1.8: continue
 		c.open = true; c.gem.visible = false; c.beam.visible = false; var m: float = 5000 * c.k * [1.0, 1.2, 1.5, 2.0][c.tr]; earn(m); var cp := Vector3(c.x, c.y + 1, c.z)
@@ -298,12 +299,12 @@ func _in(s: Tower.St) -> bool: var dx := P.x - s.x; var dz := P.z - s.z; return 
 
 func _pet_attack(dt: float) -> void:
 	var k: int = X[2]; if not k or mode != "run": pa = null; return
-	pc -= dt; var w := wpos() + Vector3(0, 0.7 * worm.vs, 0); var r := me.pet
+	pc -= dt; var w := wpos() + Vector3(0, 0.7 * _vs(), 0); var r := me.pet
 	if pa == null:
 		if pc <= 0 and w_stun <= 0 and w_delay <= 0 and w.distance_to(P) < 12: pa = [0.0, r.position]
 		return
 	pa[0] += dt; var u := minf(1, pa[0] / 0.35); r.p = pa[1].lerp(w, u) + Vector3(0, sin(u * PI) * 0.6, 0); r.position = r.p; r.ry = atan2(w.x - pa[1].x, w.z - pa[1].z); r.rotation.y = r.ry
-	if u >= 1: pa = null; pc = D.PET_CD; do_act("pet", k); fx.puff(w + Vector3(0, 0.3, 0), Color(1, 0.88, 0.4), 14, 2.6, 0.6, 2.5, "p_star", 0.3); fx.ring(w, Color(1, 0.9, 0.5), 0.5); sfx.play("slap"); hud.toast("펫 공격! 먹보 %.1f초 기절" % (k * 0.5), "paw")
+	if u >= 1: pa = null; pc = D.PET_CD; do_act("pet", k); fx.puff(w + Vector3(0, 0.3, 0), Color(1, 0.88, 0.4), 14, 2.6, 0.6, 2.5, "p_star", 0.3); fx.ring(w, Color(1, 0.9, 0.5), 0.5); sfx.play("slap"); hud.toast("펫 공격! %s %.1f초 기절" % [D.FOE[D.foe_of(wi)][0], k * 0.5], "paw")
 func _trail(o: Char, k: int, p: Vector3, sp: float, dt: float) -> void:
 	if not k or sp < 1.2: return
 	o.td += sp * dt; if o.td < 0.5: return
@@ -314,7 +315,8 @@ func _trail(o: Char, k: int, p: Vector3, sp: float, dt: float) -> void:
 		3: fx.puff(q, [Color(1, 0.55, 0.12), Color(1, 0.25, 0.1), Color(1, 0.82, 0.25)][randi() % 3], 3, 0.35, 0.5, 2.2, "p_glow", 0.16)
 		4: fx.puff(q, Color.from_hsv(fmod(T * 0.35, 1), 0.75, 1), 2, 0.3, 0.9, 0.7, "p_glow", 0.17)
 
-func _stage() -> int: return 3 if wi >= D.N * 2 / 3.0 else 2 if wi >= D.N / 3.0 else 1
+func _vs() -> float: return worm.vs if D.foe_of(wi) == 0 else 1.45
+func _stage() -> int: return 3 if wi >= D.N1 * 2 / 3.0 else 2 if wi >= D.N1 / 3.0 else 1
 func _worm_ai(dt: float) -> void:
 	var live := []; var cands := []
 	for k in net.peers:
@@ -346,7 +348,7 @@ func _worm_ai(dt: float) -> void:
 				if r[4]: continue
 				var t: float = r[0] - 6 if r[2] else r[0]; var dd := absf(t - wi)
 				if dd < bd: bd = dd; bt = t; br = r
-			if br.size() and bd > 0.3: var v: float = (6.6 + minf(br[1] * 0.025, 4)) * (0.15 if br[3] else 1.0) * [1.0, 1.0, 1.12, 1.25][_stage()] * (1 + 0.07 * D.zone_of(wi)) * (0.1 if w_ds == 1 else 2.1 if w_ds == 2 else 1.0); wi += signf(bt - wi) * minf(bd, v * dt)
+			if br.size() and bd > 0.3: var v: float = (6.6 + minf(br[1] * 0.025, 4)) * (0.15 if br[3] else 1.0) * [1.0, 1.0, 1.12, 1.25][_stage()] * (1 + 0.07 * minf(4, D.zone_of(wi))) * (0.1 if w_ds == 1 else 2.1 if w_ds == 2 else 1.0); wi += signf(bt - wi) * minf(bd, v * dt)
 		if run.is_empty() or _stage() < 3 or w_stun > 0 or w_delay > 0: w_ds = 0; w_dst = maxf(w_dst, 3)
 		else:
 			w_dst -= dt
@@ -365,7 +367,7 @@ func _worm_ai(dt: float) -> void:
 				for i in hw.b.slice(0, 8):
 					if D.is_int(i): bananas.append(clampi(int(i), 0, D.N))
 			sl_n = int(D.num(hw, "sl"))
-	if sl_n > last_sl and mode == "run": hud.toast("지렁이가 미끄러졌다!", "it_banana"); sfx.play("slip")
+	if sl_n > last_sl and mode == "run": hud.toast("%s 미끄러졌다!" % D.FOE[D.foe_of(wi)][1], "it_banana"); sfx.play("slip")
 	last_sl = sl_n
 	for i in ban_m.keys():
 		if not i in bananas: ban_m[i].queue_free(); ban_m.erase(i)
@@ -378,11 +380,21 @@ func _worm_vis(dt: float) -> void:
 		var dd: float = rem[k].position.distance_to(w)
 		if rem[k].visible and dd < td: td = dd; tg = rem[k].position
 	if td > 1e8: tg = w + Vector3(0, 0, 1)
-	var st := _stage(); worm.tick(dt, T, w, tg, st, w_ds, w_stun > 0 and w_delay <= 0, w_stun > 0 and w_delay <= 0, clampf(1 - (td - 2) / 10, 0, 1)); worm.visible = wi > -11.9 or mode == "run"
-	if w_ds == 2 and randf() < 0.5: fx.puff(worm.seg[4], Color(1, 0.4, 0.2, 0.7), 1, 1, 0.5, 0.8, "p_glow", 0.35)
+	var st := _stage(); var fk := D.foe_of(wi); var sn := w_stun > 0 and w_delay <= 0; var near := clampf(1 - (td - 2) / 10, 0, 1); var vis := wi > -11.9 or mode == "run"
+	if fk == 0: worm.tick(dt, T, w, tg, st, w_ds, sn, sn, near)
+	else: foes[fk].tick(dt, T, w, tg, w_ds, sn, sn, near)
+	worm.visible = vis and fk == 0
+	for k in [1, 2]: foes[k].visible = vis and fk == k
+	if fk != last_fk: # 추격자가 바뀜
+		fx.puff(w + Vector3(0, 1, 0), [Color(1, 0.7, 0.8), Color(0.9, 0.97, 1), Color(0.4, 1, 0.55)][fk], 26, 4, 0.9, 2.5, "p_puff", 0.4); fx.ring(w + Vector3(0, 1, 0), [Color(1, 0.6, 0.7), Color(0.6, 0.9, 1), Color(0.4, 1, 0.55)][fk], 0.8)
+		if mode == "run" and fk > last_fk: hud.toast(D.FOE[fk][3], D.FOE[fk][2]); sfx.play(["growl", "roar", "boo"][fk]); shake = 0.5
+		last_fk = fk
+	if w_ds == 2 and randf() < 0.5:
+		if fk == 0: fx.puff(worm.seg[4], Color(1, 0.4, 0.2, 0.7), 1, 1, 0.5, 0.8, "p_glow", 0.35)
+		else: fx.puff(w + Vector3(0, 0.5, 0), Color(0.95, 0.98, 1, 0.8) if fk == 1 else Color(0.3, 1, 0.45, 0.7), 2, 1.2, 0.6, 0.9, "p_puff" if fk == 1 else "p_glow", 0.3)
 	if mode == "run":
-		if st > last_st: sfx.play("stage"); hud.toast("보스 먹보 등장! 돌진을 조심해요" if st == 3 else "먹보가 더 커지고 빨라졌다! (2단계)", "worm"); shake = 0.5
-		if w_ds != last_ds and w_ds == 1: hud.toast("먹보가 돌진하려 한다!", "worm"); sfx.play("growl"); shake = 0.25
+		if st > last_st and fk == 0: sfx.play("stage"); hud.toast("보스 먹보 등장! 돌진을 조심해요" if st == 3 else "먹보가 더 커지고 빨라졌다! (2단계)", "worm"); shake = 0.5
+		if w_ds != last_ds and w_ds == 1: hud.toast(D.FOE[fk][4], D.FOE[fk][2]); sfx.play(["growl", "roar", "boo"][fk]); shake = 0.25
 		elif w_ds != last_ds and w_ds == 2: sfx.play("dash"); shake = 0.4
 	last_st = st; last_ds = w_ds
 
